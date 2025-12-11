@@ -2,7 +2,7 @@ const express = require('express');
 const app = express();
 
 app.get('/', (req, res) => {
-  res.send('Hello from NEW Node Pipeline App!');
+  res.send('Hello from CI/CD Pipeline!');
 });
 
 const port = process.env.PORT || 3000;
