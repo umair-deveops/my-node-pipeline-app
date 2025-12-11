@@ -1,0 +1,24 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 18
+    commands:
+      - npm install
+
+  build:
+    commands:
+      - echo "Nothing to build"
+
+  post_build:
+    commands:
+      - mkdir -p deploy
+      - cp -r package.json server.js deploy/
+      - cp -r node_modules deploy/
+      - cd deploy
+      - zip -r ../deploy.zip .
+artifacts:
+  files:
+    - deploy.zip
+  discard-paths: yes
