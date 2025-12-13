@@ -1,0 +1,61 @@
+name: Deploy nodeapp to Elastic Beanstalk
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "18"
+
+    - name: Install dependencies
+      run: npm install
+
+    - name: Run tests
+      run: npm test
+
+    - name: Zip app
+      run: |
+        zip -r app-deploy.zip . -x "node_modules/*" ".git/*" ".github/*"
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+
+    - name: Upload to S3
+      env:
+        EB_BUCKET: "${{ secrets.EB_S3_BUCKET }}"
+        FILE: "app-deploy.zip"
+      run: |
+        aws s3 cp app-deploy.zip s3://$EB_BUCKET/$FILE
+
+    - name: Create new EB application version and deploy
+      env:
+        EB_APP: ${{ secrets.EB_APP_NAME }}
+        EB_ENV: ${{ secrets.EB_ENV_NAME }}
+        EB_BUCKET: ${{ secrets.EB_S3_BUCKET }}
+        FILE: "app-deploy.zip"
+      run: |
+        VERSION_LABEL="v$(date +%s)"
+        aws elasticbeanstalk create-application-version \
+          --application-name "$EB_APP" \
+          --version-label "$VERSION_LABEL" \
+          --source-bundle S3Bucket="$EB_BUCKET",S3Key="$FILE"
+        aws elasticbeanstalk update-environment \
+          --environment-name "$EB_ENV" \
+          --version-label "$VERSION_LABEL"
+
+    - name: Notify
+      run: echo "Deployment triggered."
